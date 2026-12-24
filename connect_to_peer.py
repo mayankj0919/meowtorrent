@@ -373,11 +373,17 @@ from get_peers import get_peers_from_tracker
 
 # Example usage
 if __name__ == "__main__":
-    peers = get_peers_from_tracker('one-piece.torrent')
+    import sys
+
+    if len(sys.argv) != 3:
+        raise SystemExit(
+            "Usage: python connect_to_peer.py <torrent_file> <output_file>"
+        )
+    peers = get_peers_from_tracker(sys.argv[1])
     print(peers[:10])
     
     try:
-        download_from_peers('one-piece.torrent', peers, 'downloaded_file.bin')
+        download_from_peers(sys.argv[1], peers, sys.argv[2])
     except Exception as e:
         print(f"Error: {e}")
         import traceback

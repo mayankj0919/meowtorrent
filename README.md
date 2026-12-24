@@ -37,24 +37,64 @@ No external dependencies.
 
 ## Usage
 
-1. Place a `.torrent` file (e.g., `test.torrent`) in the same directory.
-2. Run any script:
+Place a `.torrent` file somewhere and pass paths explicitly:
 
 ```bash
-# Calculate info hash
-python calc_hash.py
+# Download (recommended, uses the download service)
+python main.py path/to/file.torrent path/to/output.bin
 
 # Get peers from tracker
-python get_peers.py
+python get_peers.py path/to/file.torrent
 
 # Download (sync version)
-python connect_to_peers.py
+python connect_to_peer.py path/to/file.torrent path/to/output.bin
 
-# Download (async version - recommended)
-python connect_to_peer_async.py
+# Download (async version)
+python connect_to_peer_async.py path/to/file.torrent path/to/output.bin
+
+# Calculate info hash
+python calc_hash.py path/to/file.torrent
 ```
 
-> Output file will be saved as `downloaded_file.bin` (or as specified).
+### Desktop interface preview
+
+The cat-themed interface shell can be opened with Python's built-in Tkinter:
+
+```bash
+python gui.py
+```
+
+This stage includes torrent and output file pickers. Starting a download is
+not connected yet; the next development stage will connect the button to the
+download service using a background worker.
+
+### Using the download service
+
+`download_service.download_torrent(torrent_path, output_path, on_progress=...)`
+is the entry point intended for the GUI. It is synchronous and blocking, so
+call it from a background thread; `on_progress` is called on that worker
+thread. Progress events are dictionaries such as:
+
+```python
+{
+    "phase": "downloading",
+    "completed_pieces": 42,
+    "total_pieces": 200,
+    "connected_peers": 8,
+}
+```
+
+Phases are `contacting_tracker`, `downloading`, `saving`, `complete`, and
+`error` (with a `message`). The function returns
+`{"success": bool, "output_path": str | None, "error": str | None}`.
+Only single-file torrents are supported for now; multi-file torrents are
+rejected with a clear error.
+
+Run the tests with:
+
+```bash
+python -m unittest discover tests
+```
 
 ---
 

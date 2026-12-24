@@ -85,8 +85,14 @@ def bencode(data):
     else:
         raise ValueError(f"Unsupported type for bencoding: {type(data)}")
     
-with open('test.torrent', 'rb') as f:
-    torrent_data = f.read()
+if __name__ == "__main__":
+    import sys
 
-decoded = bdecode(torrent_data)
-pprint.pprint(decoded[b'info'])
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python parser.py <torrent_file>")
+    with open(sys.argv[1], 'rb') as f:
+        torrent_data = f.read()
+
+    decoded = bdecode(torrent_data)
+    import pprint
+    pprint.pprint(decoded[b'info'])

@@ -27,12 +27,20 @@ def get_peers_from_tracker(torrent_file_path, port=6881, numwant=50):
     with open(torrent_file_path, 'rb') as f:
         torrent_data = f.read()
     decoded = bdecode(torrent_data)
+    if not isinstance(decoded, dict):
+        raise ValueError("Torrent file is not a valid dictionary")
     
-    if b'announce' not in decoded:
+    announce = decoded.get(b'announce')
+    if not isinstance(announce, bytes):
         raise ValueError("Torrent file missing 'announce' key")
-    announce_url = decoded[b'announce'].decode('utf-8')
+    try:
+        announce_url = announce.decode('utf-8')
+    except UnicodeDecodeError as exc:
+        raise ValueError("Torrent file has an invalid 'announce' URL") from exc
     
-    info = decoded[b'info']
+    info = decoded.get(b'info')
+    if not isinstance(info, dict):
+        raise ValueError("Torrent file missing 'info' metadata")
     # Re-encode info to compute info_hash
     info_bencoded = bencode(info)
     info_hash = hashlib.sha1(info_bencoded).digest()
@@ -137,8 +145,12 @@ def get_peers_from_tracker(torrent_file_path, port=6881, numwant=50):
 
 # Example usage
 if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python get_peers.py <torrent_file>")
     try:
-        peers = get_peers_from_tracker('one-piece.torrent')
+        peers = get_peers_from_tracker(sys.argv[1])
         print(f"\nFound {len(peers)} peers from tracker:")
         for ip, port in peers[:10]:
             print(f"  {ip}:{port}")

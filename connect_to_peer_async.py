@@ -1,10 +1,13 @@
 import asyncio
+import logging
 import socket
 import struct
 import hashlib
 import time
 from parser import bdecode, bencode
 from collections import defaultdict
+
+logger = logging.getLogger(__name__)
 
 class AsyncBitTorrentPeer:
     """Handles asynchronous communication with a single BitTorrent peer."""
@@ -222,26 +225,40 @@ async def download_piece_from_peer(peer, piece_index, piece_length, block_size=1
 class TorrentDownloader:
     """Manages concurrent downloading from multiple peers."""
     
-    def __init__(self, torrent_file_path, peers, max_peers=5):
+    def __init__(self, torrent_file_path, peers, max_peers=5, on_progress=None):
         self.torrent_file_path = torrent_file_path
         self.peers = peers
         self.max_peers = max_peers
+        self.on_progress = on_progress
+        self._last_progress = None
         
         # Load torrent metadata
         with open(torrent_file_path, 'rb') as f:
             torrent_data = bdecode(f.read())
-        
+        if not isinstance(torrent_data, dict):
+            raise ValueError("Torrent file does not contain a dictionary")
+        if b'info' not in torrent_data or not isinstance(torrent_data[b'info'], dict):
+            raise ValueError("Torrent file is missing 'info' metadata")
         self.info = torrent_data[b'info']
+        if b'files' in self.info:
+            raise ValueError(
+                "Multi-file torrents are not supported yet. "
+                "Please choose a single-file torrent."
+            )
+        for key in (b'length', b'piece length', b'pieces'):
+            if key not in self.info:
+                raise ValueError(
+                    f"Torrent metadata is missing '{key.decode('utf-8')}'"
+                )
         self.info_hash = hashlib.sha1(bencode(self.info)).digest()
         self.piece_length = self.info[b'piece length']
         self.pieces_hash = self.info[b'pieces']
+        if not isinstance(self.pieces_hash, bytes) or len(self.pieces_hash) % 20 != 0:
+            raise ValueError("Torrent metadata has invalid piece hashes ('pieces')")
         self.num_pieces = len(self.pieces_hash) // 20
         
-        # Calculate total length
-        if b'length' in self.info:
-            self.total_length = self.info[b'length']
-        else:
-            self.total_length = sum(f[b'length'] for f in self.info[b'files'])
+        # Single-file torrent length
+        self.total_length = self.info[b'length']
         
         # Generate peer_id
         self.peer_id = b'-PY0001-' + b'0' * 12
@@ -263,6 +280,24 @@ class TorrentDownloader:
     def get_piece_hash(self, piece_idx):
         """Get the hash of a specific piece."""
         return self.pieces_hash[piece_idx * 20:(piece_idx + 1) * 20]
+    
+    def _report_progress(self, phase="downloading"):
+        """Send a structured progress event to the callback, if provided."""
+        if self.on_progress is None:
+            return
+        event = {
+            "phase": phase,
+            "completed_pieces": len(self.downloaded_pieces),
+            "total_pieces": self.num_pieces,
+            "connected_peers": len(self.connected_peers),
+        }
+        if phase == "downloading" and event == self._last_progress:
+            return
+        self._last_progress = dict(event)
+        try:
+            self.on_progress(event)
+        except Exception:
+            logger.exception("Progress callback raised an exception")
     
     def verify_piece(self, piece_idx, piece_data):
         """Verify a piece's hash."""
@@ -292,6 +327,7 @@ class TorrentDownloader:
             await asyncio.sleep(0.1)
         
         self.connected_peers.append(peer)
+        self._report_progress()
         
         try:
             # Download pieces
@@ -329,6 +365,7 @@ class TorrentDownloader:
                         
                         progress = len(self.downloaded_pieces)
                         print(f"✓ Piece {piece_idx} downloaded from {ip}:{port} ({progress}/{self.num_pieces})")
+                        self._report_progress()
                     else:
                         print(f"✗ Piece {piece_idx} failed verification from {ip}:{port}")
                         async with self.piece_locks[piece_idx]:
@@ -348,6 +385,7 @@ class TorrentDownloader:
     
     async def download(self, output_file):
         """Start concurrent download from multiple peers."""
+        self._report_progress()
         # Create worker tasks for peers
         tasks = []
         for ip, port in self.peers[:self.max_peers * 2]:  # Try more peers than max
@@ -360,6 +398,7 @@ class TorrentDownloader:
             await asyncio.sleep(1)
             print(f"Progress: {len(self.downloaded_pieces)}/{self.num_pieces} pieces, "
                   f"{len(self.connected_peers)} peers connected")
+            self._report_progress()
         
         # Cancel remaining tasks
         for task in tasks:
@@ -370,6 +409,7 @@ class TorrentDownloader:
         
         # Write to file if complete
         if len(self.downloaded_pieces) == self.num_pieces:
+            self._report_progress("saving")
             print("\n✓ Download complete! Writing to file...")
             with open(output_file, 'wb') as f:
                 for i in range(self.num_pieces):
@@ -381,7 +421,9 @@ class TorrentDownloader:
             return False
 
 
-async def download_from_peers_async(torrent_file, peers, output_file, max_peers=5):
+async def download_from_peers_async(
+    torrent_file, peers, output_file, max_peers=5, on_progress=None
+):
     """
     Download a torrent using multiple peers concurrently.
     
@@ -390,8 +432,11 @@ async def download_from_peers_async(torrent_file, peers, output_file, max_peers=
         peers: List of (ip, port) tuples
         output_file: Path to save downloaded file
         max_peers: Maximum number of concurrent peer connections
+        on_progress: Optional callback receiving structured progress dicts
     """
-    downloader = TorrentDownloader(torrent_file, peers, max_peers)
+    downloader = TorrentDownloader(
+        torrent_file, peers, max_peers, on_progress=on_progress
+    )
     success = await downloader.download(output_file)
     return success
 
@@ -399,14 +444,21 @@ from get_peers import get_peers_from_tracker
 
 # Example usage
 if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) != 3:
+        raise SystemExit(
+            "Usage: python connect_to_peer_async.py <torrent_file> <output_file>"
+        )
+
     async def main():
-        peers = get_peers_from_tracker('test.torrent')
+        peers = get_peers_from_tracker(sys.argv[1])
         print(peers)
         
         success = await download_from_peers_async(
-            'test.torrent',
+            sys.argv[1],
             peers,
-            'downloaded_file.bin',
+            sys.argv[2],
             max_peers=50
         )
         

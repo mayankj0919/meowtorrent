@@ -37,18 +37,17 @@ def calculate_info_hash(torrent_file_path):
     return info_hash
 
 
-try:
-    torrent_file = 'test.torrent'
-    
-    with open(torrent_file, 'rb') as f:
-        torrent_data = f.read()
-    # decoded = bdecode(torrent_data)
+if __name__ == "__main__":
+    import sys
 
-    info_hash = calculate_info_hash(torrent_file)
-    print("\nInfo Hash (hex):", info_hash.hex())
-    print("Info Hash (raw bytes):", info_hash)
-    
-except FileNotFoundError:
-    print(f"Error: The file '{torrent_file}' was not found.")
-except ValueError as e:
-    print(f"Error: {e}")
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python calc_hash.py <torrent_file>")
+    torrent_file = sys.argv[1]
+    try:
+        info_hash = calculate_info_hash(torrent_file)
+        print("\nInfo Hash (hex):", info_hash.hex())
+        print("Info Hash (raw bytes):", info_hash)
+    except FileNotFoundError:
+        print(f"Error: The file '{torrent_file}' was not found.")
+    except ValueError as e:
+        print(f"Error: {e}")
