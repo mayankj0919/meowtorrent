@@ -56,7 +56,7 @@ python connect_to_peer_async.py path/to/file.torrent path/to/output.bin
 python calc_hash.py path/to/file.torrent
 ```
 
-### Desktop interface preview
+### Desktop interface
 
 The cat-themed interface shell can be opened with Python's built-in Tkinter:
 
@@ -64,9 +64,38 @@ The cat-themed interface shell can be opened with Python's built-in Tkinter:
 python gui.py
 ```
 
-This stage includes torrent and output file pickers. Starting a download is
-not connected yet; the next development stage will connect the button to the
-download service using a background worker.
+The GUI supports choosing a torrent and output path, starting a download,
+viewing piece progress and peer counts, and switching between dark and light
+themes. Downloads run in a background worker so the window remains responsive.
+The sidebar mascot uses the named idle, sleep, walking, falling, and dragging
+GIF actions bundled under `assets/mascot/tmpydlakwwy`; the EXE build includes
+these files automatically.
+
+The mascot GIFs are from
+[`akitak1290/desktop-pets`](https://github.com/akitak1290/desktop-pets/tree/main/pets/tmpydlakwwy)
+and are kept with their original filenames. See
+[`assets/mascot/README.md`](assets/mascot/README.md) for the asset note.
+
+### Build for Windows
+
+Builds must be made on Windows with Python 3.10 or newer installed, including
+Tk/Tcl support. Install the packaging tool and build a folder bundle first:
+
+```powershell
+py -m pip install -r requirements-build.txt
+.\build_windows.ps1
+```
+
+The folder bundle is created at `dist\MeowTorrent\`. Share the whole folder.
+After confirming that build works, create a single-file executable with:
+
+```powershell
+.\build_windows.ps1 -OneFile
+```
+
+The single-file build is created at `dist\MeowTorrent.exe`. PyInstaller builds
+for the operating system and Python environment it runs on, so make separate
+builds on Windows, macOS, and Linux for those platforms.
 
 ### Using the download service
 
