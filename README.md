@@ -21,17 +21,19 @@ A lightweight, educational BitTorrent client written in Python. This project dem
 | **`parser.py`** | Implements **bencode** decoding (`bdecode`) and encoding (`bencode`) functions to parse `.torrent` files. Includes helper parsers for integers, strings, lists, and dictionaries. |
 | **`calc_hash.py`** | Standalone script to compute and print the **SHA-1 info_hash** of the `info` dictionary in a `.torrent` file. Useful for debugging and verification. |
 | **`get_peers.py`** | Contacts the **tracker** using HTTP GET to retrieve a list of peers. Supports compact peer format. Generates a random `peer_id` and properly URL-encodes binary data like `info_hash`. |
-| **`connect_to_peers.py`** | **Synchronous** implementation of peer connection. Performs handshake, sends `interested`, requests blocks, receives `piece` messages, verifies piece hashes, and assembles files. Includes a full single-threaded downloader. |
+| **`connect_to_peer.py`** | **Synchronous** implementation of peer connection. Performs handshake, sends `interested`, requests blocks, receives `piece` messages, verifies piece hashes, and assembles files. Includes a full single-threaded downloader. |
 | **`connect_to_peer_async.py`** | **Asynchronous** version using `asyncio`. Supports concurrent connections to multiple peers, piece scheduling, bitfield tracking, and efficient block downloading. More scalable and realistic. |
 
 ---
 
 ## Prerequisites
 
-- Python 3.6+
-- Standard libraries only (`socket`, `struct`, `hashlib`, `urllib`, `asyncio`, etc.)
+- Python 3.6+ for the core scripts
+- Python 3.10+ for the Windows build process
+- Standard-library modules for the core client (`socket`, `struct`, `hashlib`, `urllib`, `asyncio`, etc.)
+- Tkinter, normally included with standard Python installers, for `gui.py` (`tkinter` may need to be selected or installed separately on some distributions)
 
-No external dependencies.
+No third-party runtime dependencies are required. PyInstaller is required only for building Windows executables.
 
 ---
 
@@ -75,6 +77,7 @@ The mascot GIFs are from
 [`akitak1290/desktop-pets`](https://github.com/akitak1290/desktop-pets/tree/main/pets/tmpydlakwwy)
 and are kept with their original filenames. See
 [`assets/mascot/README.md`](assets/mascot/README.md) for the asset note.
+A prebuilt Windows executable is tracked in [`app/MeowTorrent.exe`](app/MeowTorrent.exe).
 
 ### Build for Windows
 
@@ -119,11 +122,7 @@ Phases are `contacting_tracker`, `downloading`, `saving`, `complete`, and
 Only single-file torrents are supported for now; multi-file torrents are
 rejected with a clear error.
 
-Run the tests with:
-
-```bash
-python -m unittest discover tests
-```
+No automated test suite is currently checked into this repository.
 
 ---
 
