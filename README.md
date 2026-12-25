@@ -1,6 +1,4 @@
 # BitTorrent-Client (Educational Implementation)
-From my YouTube Guide of how to build a BitTorrent Client
-
 A lightweight, educational BitTorrent client written in Python. This project demonstrates the core mechanics of the BitTorrent protocol, including:
 
 - Parsing `.torrent` files using **bencoding**
